@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EquipChain — Жабдықты жалға беру жүйесі</title>
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#13211d;--muted:#5d6b66;--line:#dde4e1;--brand:#0f766e;--brand-d:#0b5a54;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input{font:inherit}
+.hidden{display:none!important}
+h1{font-size:26px;margin:0 0 18px}h2{font-size:18px;margin:24px 0 12px}h3{margin:6px 0 10px;font-size:17px}
+.muted{color:var(--muted)}.small{font-size:13px}
+
+/* шапка */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 24px;background:#0c2a26;color:#fff}
+.brand{display:flex;align-items:center;gap:10px}.brand .logo{font-size:26px}.brand small{display:block;opacity:.7;font-size:12px;line-height:1.2}
+nav{display:flex;gap:4px;flex:1}
+nav button{background:none;border:0;color:#cfe3de;padding:8px 14px;border-radius:999px;cursor:pointer}
+nav button:hover{background:#ffffff18}nav button.active{background:#fff;color:#0c2a26;font-weight:600}
+.wallet{display:flex;align-items:center;gap:10px}
+#balance{font-weight:600;background:#ffffff1a;padding:6px 12px;border-radius:999px}
+.banner{background:#fff4d6;color:#6b4a00;padding:10px 24px;border-bottom:1px solid #f0d58a;display:flex;gap:12px;align-items:center}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+
+/* кнопки и поля */
+.btn{background:var(--brand);color:#fff;border:0;padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--brand-d)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}.btn.ghost:hover{background:#f0f7f5}
+.btn.danger{background:#fff;color:var(--bad);border:1px solid #f1c5c5}.btn.danger:hover{background:#fdf0f0}
+.btn.sm{padding:5px 10px;font-size:13px}
+.topbar .btn.ghost{background:transparent;color:#fff;border-color:#ffffff55}
+input{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+label{display:block;font-size:13px;color:var(--muted)}label input{margin-top:4px;color:var(--ink);font-size:15px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+
+/* карточки */
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 18px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 14px;cursor:pointer}
+.chips button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{font-size:12px;color:var(--muted);background:#eef3f1;padding:2px 10px;border-radius:999px}
+.badge{font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.badge.ok{background:#dcfce7;color:var(--ok)}.badge.warn{background:#fef3c7;color:var(--warn)}
+.badge.bad{background:#fee2e2;color:var(--bad)}.badge.mute{background:#e5e7eb;color:#4b5563}
+dl{margin:0 0 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
+dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:500}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions .btn{flex:1;text-align:center;text-decoration:none}
+a.btn{display:inline-block}
+.empty{color:var(--muted);text-align:center;padding:30px 0;grid-column:1/-1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.stats b{display:block;font-size:22px}.stats span{color:var(--muted);font-size:13px}
+.warn{background:#fef3c7;color:#7a4a05;padding:8px 12px;border-radius:10px;margin:8px 0;font-size:14px}
+.panel{margin-bottom:20px}
+.qform{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end;margin-top:10px}
+
+/* окно брони */
+.modal{position:fixed;inset:0;background:#0009;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog{background:#fff;border-radius:18px;padding:24px;width:min(460px,100%);max-height:92vh;overflow:auto}
+.summary{display:grid;gap:6px;background:#f3f6f5;padding:12px 14px;border-radius:12px;margin:12px 0}
+.summary div{display:flex;justify-content:space-between;gap:10px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:99}
+.toast{background:#13211d;color:#fff;padding:10px 16px;border-radius:12px;max-width:360px;box-shadow:0 6px 20px #0004}
+.toast.ok{background:#166534}.toast.err{background:#991b1b}.toast a{color:#fff}
+@media(max-width:640px){.topbar{padding:10px 14px}.qform{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="logo">⛓</span><div><b>EquipChain</b><small data-i18n="app.subtitle"></small></div></div>
+  <nav id="nav">
+    <button data-tab="catalog" class="active" data-i18n="nav.catalog"></button>
+    <button data-tab="rentals" data-i18n="nav.rentals"></button>
+    <button data-tab="admin" id="navAdmin" class="hidden" data-i18n="nav.admin"></button>
+  </nav>
+  <div class="wallet">
+    <span id="balance" class="hidden"></span>
+    <button class="btn ghost hidden" id="faucetBtn" data-i18n="faucet.btn"></button>
+    <button class="btn" id="connectBtn" data-i18n="wallet.connect"></button>
+  </div>
+</header>
+<div id="banner" class="banner hidden"></div>
+
+<main>
+  <section id="tab-catalog">
+    <h1 data-i18n="catalog.title"></h1>
+    <input id="search" type="search" data-i18n-ph="catalog.search">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="catalogGrid"></div>
+  </section>
+
+  <section id="tab-rentals" class="hidden">
+    <h1 data-i18n="rentals.title"></h1>
+    <div class="stats" id="stats"></div>
+    <div class="grid" id="rentalsList"></div>
+  </section>
+
+  <section id="tab-admin" class="hidden">
+    <h1 data-i18n="admin.title"></h1>
+    <form id="addForm" class="panel">
+      <h2 style="margin-top:0" data-i18n="admin.add"></h2>
+      <div class="form-row">
+        <label><span data-i18n="admin.name"></span><input id="fName"></label>
+        <label><span data-i18n="admin.category"></span><input id="fCat"></label>
+        <label><span data-i18n="admin.inv"></span><input id="fInv"></label>
+        <label><span data-i18n="admin.deposit"></span><input id="fDep" type="number" min="0" step="1" value="50"></label>
+      </div>
+      <button class="btn" type="submit" data-i18n="admin.addBtn"></button>
+    </form>
+    <div id="adminBody"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden"><div class="dialog" id="modalBody"></div></div>
+<div id="toasts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
