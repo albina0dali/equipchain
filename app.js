@@ -1,11 +1,10 @@
 "use strict";
-
 const CONFIG = {
   chainId: 11155111,
   chainName: "Sepolia",
   rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
   explorer: "https://sepolia.etherscan.io",
-  maxDays: 14, // как MAX_DAYS в контракте
+  maxDays: 14, 
 
   addresses: {
     token: "0xB850461497D90f6cB971EA15d3a0af5f2f183f5C", // контракт RentalToken
@@ -43,9 +42,6 @@ const CONFIG = {
   },
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   2. МӘТІНДЕР — весь интерфейс на казахском собран здесь
-   ═══════════════════════════════════════════════════════════════ */
 const K = {
   "app.subtitle": "Жабдықты жалға беру жүйесі",
   "nav.catalog": "Каталог", "nav.rentals": "Менің жалдауларым", "nav.admin": "Әкімші",
@@ -72,6 +68,13 @@ const K = {
   "item.rent": "Жалға алу", "item.passport": "NFT паспорт",
   "item.free": "Бос", "item.reserved": "Брондалған", "item.rented": "Жалда", "item.closed": "Жабық",
   "item.until": "Қайтару мерзімі",
+  "item.qr": "QR",
+  "qr.title": "Жабдықтың QR-коды",
+  "qr.hint": "Басып шығарып жабдыққа жапсырыңыз. Сканерлегенде осы жабдықтың беті ашылады.",
+  "qr.print": "Басып шығару",
+  "qr.link": "Сілтеме",
+  "qr.failed": "QR-кодты жасау мүмкін болмады",
+  "link.notFound": "Бұл сілтемедегі жабдық табылмады",
 
   "rent.title": "Жалға алу",
   "rent.days": "Күн саны",
@@ -99,6 +102,13 @@ const K = {
   "admin.add": "Жаңа жабдық тіркеу",
   "admin.name": "Атауы", "admin.category": "Санаты", "admin.inv": "Инвентарлық нөмір", "admin.deposit": "Кепіл (ECT)",
   "admin.addBtn": "Тіркеу",
+  "admin.bulk": "Бірнеше жабдықты қосу",
+  "admin.bulkHint": "Әр жолға бір жабдық: Атауы; Санаты; Инвентарлық нөмірі; Кепіл (ECT). Әр жабдық үшін әмиянда растау керек. Нөмірі бар жолдар өткізіледі.",
+  "admin.bulkBtn": "Барлығын тіркеу",
+  "admin.bulkProgress": "{i}/{n} тіркелуде…",
+  "admin.bulkDone": "{n} жабдық тіркелді",
+  "admin.bulkSkip": "{n} жол өткізілді (нөмірі бар немесе қате)",
+  "admin.bulkEmpty": "Тіркейтін жаңа жол жоқ",
   "admin.added": "Жабдық тіркелді, NFT паспорт жасалды",
   "admin.fillAll": "Барлық өрістерді толтырыңыз",
   "admin.toIssue": "Беруді күтіп тұр", "admin.toReturn": "Қайтаруды күтіп тұр",
@@ -145,6 +155,30 @@ const makeContracts = (runner) => ({
   equip: new ethers.Contract(CONFIG.addresses.equip, CONFIG.abi.equip, runner),
 });
 const hasConfig = () => !Object.values(CONFIG.addresses).some((a) => /^0x0{40}$/i.test(a));
+
+// Алдын ала толтырылған тізім (20 жабдық): өзгертуге немесе өз жабдығыңызбен ауыстыруға болады
+const BULK_DEMO = [
+  "Бинокулярлық микроскоп; Микроскоп; LAB-001; 40",
+  "Цифрлық микроскоп; Микроскоп; LAB-002; 55",
+  "Canon EOS R6 камерасы; Камера; LAB-003; 50",
+  "Sony A7 III камерасы; Камера; LAB-004; 50",
+  "Manfrotto штативі; Камера; LAB-005; 15",
+  "Rode микрофоны; Аудио; LAB-006; 12",
+  "Диктофон; Аудио; LAB-007; 10",
+  "Мультиметр; Өлшеу құралдары; LAB-008; 10",
+  "Осциллограф; Өлшеу құралдары; LAB-009; 45",
+  "Лабораториялық қуат көзі; Өлшеу құралдары; LAB-010; 30",
+  "Лазерлік қашықтық өлшегіш; Өлшеу құралдары; LAB-011; 12",
+  "Lenovo ноутбугі; Компьютер; LAB-012; 60",
+  "Планшет; Компьютер; LAB-013; 40",
+  "VR көзілдірігі; Компьютер; LAB-014; 50",
+  "Arduino жиынтығы; Электроника; LAB-015; 15",
+  "Raspberry Pi 4 жиынтығы; Электроника; LAB-016; 25",
+  "Дәнекерлеу станциясы; Электроника; LAB-017; 20",
+  "Проектор; Презентация; LAB-018; 45",
+  "Проектор экраны; Презентация; LAB-019; 15",
+  "3D принтер; Электроника; LAB-020; 60",
+].join("\n");
 
 /* ── уведомления и ошибки ── */
 function toast(msg, type = "info", link) {
@@ -272,13 +306,49 @@ function renderCatalog() {
     const until = x.status === 2 ? `<dt>${esc(t("item.until"))}</dt><dd>${timeStr(x.dueAt)}</dd>` : "";
     return `<article class="card">
       <div class="card-top"><span class="chip">${esc(x.category)}</span><span class="badge ${badge[0]}">${esc(badge[1])}</span></div>
+      <img class="photo" src="photos/${encodeURIComponent(x.inv)}.jpg" alt="" loading="lazy" onerror="this.remove()">
       <h3>${esc(x.name)}</h3>
       <dl><dt>${esc(t("item.inv"))}</dt><dd>${esc(x.inv)}</dd><dt>${esc(t("item.deposit"))}</dt><dd>${fmt(x.deposit)} ECT</dd>${until}</dl>
       <div class="actions">
         <button class="btn" data-rent="${x.id}" ${x.active && x.status === 0 ? "" : "disabled"}>${esc(t("item.rent"))}</button>
         <a class="btn ghost" target="_blank" rel="noopener" href="${CONFIG.explorer}/nft/${CONFIG.addresses.equip}/${x.id}">${esc(t("item.passport"))}</a>
+        <button class="btn ghost qr" data-qr="${x.id}" title="${esc(t("qr.title"))}">${esc(t("item.qr"))}</button>
       </div></article>`;
   }).join("") : `<p class="empty">${esc(t("catalog.empty"))}</p>`;
+}
+
+/* ── QR-код: наклейка на жабдық, сканерлегенде осы жабдықтың беті ашылады ── */
+const itemLink = (id) => `${location.href.split(/[?#]/)[0]}?item=${id}`;
+function openQr(id) {
+  const x = S.items.find((i) => i.id === id);
+  if (!x) return;
+  let svg;
+  try {
+    const qr = qrcode(0, "M");
+    qr.addData(itemLink(id));
+    qr.make();
+    svg = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  } catch (e) { console.error(e); return toast(t("qr.failed"), "err"); }
+  $("modalBody").innerHTML = `
+    <h2 style="margin-top:0">${esc(t("qr.title"))}</h2>
+    <div class="sticker"><div class="qr-svg">${svg}</div><b>${esc(x.name)}</b><span>${esc(x.inv)}</span></div>
+    <p class="muted small no-print">${esc(t("qr.hint"))}</p>
+    <p class="small no-print"><span class="muted">${esc(t("qr.link"))}:</span> <a href="${esc(itemLink(id))}" target="_blank" rel="noopener" style="word-break:break-all">${esc(itemLink(id))}</a></p>
+    <div class="modal-actions no-print"><button class="btn ghost" id="qClose">${esc(t("rent.close"))}</button><button class="btn" id="qPrint">${esc(t("qr.print"))}</button></div>`;
+  $("qClose").onclick = closeModal;
+  $("qPrint").onclick = () => window.print();
+  $("modal").classList.remove("hidden");
+}
+// сілтеме ?item=3: каталогта сол жабдықты көрсетіп, әмиян қосулы болса жалдау терезесін ашады
+function openFromLink() {
+  const id = Number(new URLSearchParams(location.search).get("item"));
+  if (!id) return;
+  const x = S.items.find((i) => i.id === id);
+  if (!x) return toast(t("link.notFound"), "err");
+  $("search").value = x.inv;
+  renderCatalog();
+  if (!S.account) toast(t("wallet.connectFirst"), "info");
+  else if (S.chainOk && x.active && x.status === 0) openRent(id).catch((e) => toast(errMsg(e), "err"));
 }
 
 /* ── аренда ── */
@@ -349,6 +419,7 @@ async function loadRentals() {
 async function loadAdmin() {
   const box = $("adminBody");
   $("addForm").classList.toggle("hidden", !S.isOwner);
+  $("bulkForm").classList.toggle("hidden", !S.isOwner);
   if (!S.isOwner) { box.innerHTML = `<p class="empty">${esc(t("admin.noAccess"))}</p>`; return; }
   const head = (x) => `<div class="card-top"><h3>${esc(x.name)}</h3><span class="badge mute">${short(x.renter)}</span></div>
     <dl><dt>${esc(t("r.days"))}</dt><dd>${x.days}</dd><dt>${esc(t("item.deposit"))}</dt><dd>${fmt(x.deposit)} ECT</dd>`;
@@ -375,7 +446,11 @@ function bindUI() {
   $("faucetBtn").onclick = (e) => claimFaucet(e.currentTarget).catch((err) => toast(errMsg(err), "err"));
   $("search").oninput = renderCatalog;
   $("chips").onclick = (e) => { const b = e.target.closest("[data-cat]"); if (b) { S.filter = b.dataset.cat; renderCatalog(); } };
-  $("catalogGrid").onclick = (e) => { const b = e.target.closest("[data-rent]"); if (b) openRent(Number(b.dataset.rent)).catch((err) => toast(errMsg(err), "err")); };
+  $("catalogGrid").onclick = (e) => {
+    const r = e.target.closest("[data-rent]"), q = e.target.closest("[data-qr]");
+    if (r) openRent(Number(r.dataset.rent)).catch((err) => toast(errMsg(err), "err"));
+    if (q) openQr(Number(q.dataset.qr));
+  };
   $("modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); };
 
   $("rentalsList").onclick = (e) => {
@@ -399,6 +474,39 @@ function bindUI() {
     doAct(e.submitter, () => runTx(() => S.c.equip.addItem(name, cat, inv, dep)), t("admin.added"))
       .then((ok) => ok && ["fName", "fCat", "fInv"].forEach((i) => ($(i).value = "")));
   };
+  $("bulkText").value = BULK_DEMO;
+  $("bulkForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.submitter, have = new Set(S.items.map((x) => x.inv.toLowerCase())), rows = [];
+    let skipped = 0;
+    for (const line of $("bulkText").value.split("\n")) {
+      if (!line.trim()) continue;
+      const [name, cat, inv, dep] = line.split(";").map((s) => s.trim());
+      let wei = null;
+      try { wei = ethers.parseUnits(dep || "", 18); } catch {}
+      if (!name || !cat || !inv || wei === null || wei < 0n || have.has(inv.toLowerCase())) { skipped++; continue; }
+      have.add(inv.toLowerCase());
+      rows.push([name, cat, inv, wei]);
+    }
+    if (skipped) toast(t("admin.bulkSkip", { n: skipped }), "info");
+    if (!rows.length) return toast(t("admin.bulkEmpty"), "err");
+    btn.disabled = true;
+    let done = 0;
+    try {
+      for (const r of rows) {
+        btn.textContent = t("admin.bulkProgress", { i: done + 1, n: rows.length });
+        await runTx(() => S.c.equip.addItem(...r)); // әр жабдық — бөлек транзакция
+        done++;
+      }
+      toast(t("admin.bulkDone", { n: done }), "ok");
+    } catch (err) {
+      toast(errMsg(err), "err");
+      if (done) toast(t("admin.bulkDone", { n: done }), "info");
+    } finally {
+      btn.disabled = false; btn.textContent = t("admin.bulkBtn");
+      await refreshAll();
+    }
+  };
   if (window.ethereum) {
     window.ethereum.on?.("accountsChanged", () => location.reload());
     window.ethereum.on?.("chainChanged", () => location.reload());
@@ -416,4 +524,5 @@ function bindUI() {
     const accs = await window.ethereum.request({ method: "eth_accounts" }).catch(() => []);
     if (accs.length) await connect();
   }
+  openFromLink();
 })();
